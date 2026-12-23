@@ -88,6 +88,7 @@ Modifying Morpheus
 
    developer_guide/architecture
    developer_guide/contributing
+   developer_guide/musa_gpu_slice
 
 .. toctree::
    :caption: API

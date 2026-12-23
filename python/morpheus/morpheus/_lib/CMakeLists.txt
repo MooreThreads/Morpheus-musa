@@ -13,6 +13,26 @@
 # =============================================================================
 list(APPEND CMAKE_MESSAGE_CONTEXT "_lib")
 
+# The complete Morpheus target below remains CUDA/cuDF based.  This optional,
+# dependency-free target exposes the narrow MUSA backend used for the
+# repository-owned threshold slice.  It is opt-in so CUDA/RAPIDS builds retain
+# their existing dependency graph.
+option(MORPHEUS_BUILD_MUSA_THRESHOLD "Build the standalone MUSA threshold backend" OFF)
+if(MORPHEUS_BUILD_MUSA_THRESHOLD)
+  add_library(morpheus_musa_threshold STATIC src/utilities/musa_threshold.cu)
+  target_include_directories(morpheus_musa_threshold
+    PUBLIC
+      "${CMAKE_CURRENT_SOURCE_DIR}/include"
+      "$ENV{MUSA_HOME}/include"
+  )
+  target_link_directories(morpheus_musa_threshold PRIVATE "$ENV{MUSA_HOME}/lib")
+  target_link_libraries(morpheus_musa_threshold PRIVATE musart)
+  add_executable(morpheus_musa_threshold_test tests/test_musa_threshold.cu)
+  target_include_directories(morpheus_musa_threshold_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+  target_link_directories(morpheus_musa_threshold_test PRIVATE "$ENV{MUSA_HOME}/lib")
+  target_link_libraries(morpheus_musa_threshold_test PRIVATE morpheus_musa_threshold musart)
+endif()
+
 ########### morpheus ###########
 
 #----------cudf_helpers---------

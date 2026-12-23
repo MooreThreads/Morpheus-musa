@@ -92,6 +92,11 @@ target_link_libraries(morpheus
     TritonClient::httpclient_static
 )
 
+if(TARGET morpheus_musa_threshold)
+  target_compile_definitions(morpheus PRIVATE MORPHEUS_MUSA_THRESHOLD)
+  target_link_libraries(morpheus PRIVATE morpheus_musa_threshold)
+endif()
+
 target_include_directories(morpheus
   PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>

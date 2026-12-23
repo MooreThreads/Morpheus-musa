@@ -18,6 +18,10 @@
 #include "morpheus/types.hpp"  // For TensorIndex, TensorSize
 #include "morpheus/utilities/matx_util.hpp"
 
+#if defined(MORPHEUS_MUSA_THRESHOLD)
+    #include "morpheus/utilities/musa_threshold.hpp"
+#endif
+
 #include <boost/numeric/conversion/cast.hpp>  // for numeric_cast
 #include <cudf/utilities/traits.hpp>
 #include <cudf/utilities/type_dispatcher.hpp>
@@ -26,6 +30,7 @@
 
 #include <array>
 #include <cstddef>  // for size_t
+#include <stdexcept>
 
 namespace {
 using namespace morpheus;
@@ -454,6 +459,28 @@ std::shared_ptr<rmm::device_buffer> MatxUtil::threshold(const DevMemInfo& input,
 
     // Now create the output array of bools
     auto output = input.make_new_buffer(output_size);
+
+#if defined(MORPHEUS_MUSA_THRESHOLD)
+    if (by_row || input.type_id() != TypeId::FLOAT32)
+    {
+        throw std::invalid_argument("MUSA threshold backend supports float32 element-wise threshold only");
+    }
+
+    const auto status = musa::threshold_f32(static_cast<const float*>(input.data()),
+                                            static_cast<bool*>(output->data()),
+                                            rows,
+                                            cols,
+                                            input.stride(0),
+                                            static_cast<float>(thresh_val),
+                                            reinterpret_cast<void*>(output->stream().value()));
+    if (status != musa::ThresholdStatus::kOk)
+    {
+        throw std::runtime_error("MUSA threshold backend rejected the tensor");
+    }
+
+    mrc::enqueue_stream_sync_event(output->stream()).get();
+    return output;
+#endif
 
     cudf::type_dispatcher(cudf::data_type{input.dtype().cudf_type_id()},
                           MatxUtil__MatxThreshold{rows, cols, by_row, output->stream()},
